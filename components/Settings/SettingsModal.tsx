@@ -1,0 +1,667 @@
+
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Icons } from '../Icons';
+import { MODEL_REGISTRY, getModelConfig, saveModelConfig, ModelConfig, registerCustomModel } from '../../services/geminiService';
+
+interface SettingsModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    isDark: boolean;
+}
+
+// Helper to categorize models
+const getProvider = (key: string, name: string): string => {
+    if (key.startsWith('Custom: ')) return 'Custom Models';
+    
+    const lowerKey = key.toLowerCase();
+    const lowerName = name.toLowerCase();
+    
+    // Google Gemini
+    if (lowerKey.includes('banana') || lowerKey.includes('gemini') || lowerKey.includes('veo') || lowerName.includes('veo') || lowerName.includes('gemini')) return 'Google Gemini';
+    
+    // ByteDance (formerly Jmeng) - Jmeng 4.5, 3.5, 4
+    if (lowerName.includes('jmeng') || lowerKey.includes('doubao') || lowerKey.includes('seedance') || lowerKey.includes('jimeng') || lowerKey.includes('即梦')) return 'ByteDance';
+    
+    // Vidu - Vidu Q2 Pro, Turbo
+    if (lowerName.includes('vidu') || lowerKey.includes('vidu') || lowerKey.includes('q2-')) return 'Vidu';
+
+    // MiniMax (Hailuo)
+    if (lowerKey.includes('hailuo') || lowerKey.includes('minimax') || lowerKey.includes('海螺') || lowerName.includes('hailuo') || lowerName.includes('minimax')) return 'MiniMax';
+    
+    // Kling AI
+    if (lowerKey.includes('kling') || lowerKey.includes('可灵') || lowerName.includes('kling')) return 'Kling AI';
+    
+    // OpenAI (Sora)
+    if (lowerKey.includes('sora') || lowerName.includes('sora') || lowerKey.includes('gpt') || lowerName.includes('gpt')) return 'OpenAI';
+    
+    // Midjourney
+    if (lowerKey.includes('mj') || lowerName.includes('midjourney')) return 'Midjourney';
+    
+    // SiliconFlow (Flux)
+    if (lowerKey.includes('flux') || lowerName.includes('flux')) return 'SiliconFlow';
+    
+    // Alibaba Cloud (Wan, Zimage, Qwen)
+    if (lowerKey.includes('wan') || lowerKey.includes('zimage') || lowerKey.includes('qwen') || lowerName.includes('wan') || lowerName.includes('zimage') || lowerName.includes('qwen')) return 'Alibaba Cloud';
+    
+    // xAI
+    if (lowerKey.includes('grok') || lowerName.includes('grok')) return 'xAI';
+    // Agnes
+    if (lowerKey.includes('agnes') || lowerName.includes('agnes')) return 'Agnes AI';
+    
+    return 'Other';
+};
+
+const PROVIDER_ICONS: Record<string, any> = {
+    'Google Gemini': Icons.Cpu,
+    'ByteDance': Icons.Zap,
+    'Vidu': Icons.Clapperboard,
+    'MiniMax': Icons.Globe,
+    'Kling AI': Icons.Video,
+    'OpenAI': Icons.Sparkles,
+    'Midjourney': Icons.Image,
+    'SiliconFlow': Icons.Layers,
+    'Alibaba Cloud': Icons.Cpu,
+      'xAI': Icons.Cpu,
+      'Agnes AI': Icons.Cpu,
+      'Other': Icons.Database,
+    'Custom Models': Icons.User
+};
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, isDark }) => {
+    const [selectedProvider, setSelectedProvider] = useState<string>('Google Gemini');
+    const [editingModelKey, setEditingModelKey] = useState<string | null>(null);
+    const [configs, setConfigs] = useState<Record<string, ModelConfig>>({});
+    
+    // Create Model State
+    const [isCreating, setIsCreating] = useState(false);
+    const [newModelName, setNewModelName] = useState('');
+    const [newModelId, setNewModelId] = useState('');
+    const [newModelType, setNewModelType] = useState<'IMAGE' | 'VIDEO' | 'CHAT' | null>(null);
+    const [newModelKey, setNewModelKey] = useState('');
+    const [newModelBaseUrl, setNewModelBaseUrl] = useState('');
+    const [newModelEndpoint, setNewModelEndpoint] = useState('');
+    const [newModelQueryEndpoint, setNewModelQueryEndpoint] = useState('');
+    const [newModelDownloadEndpoint, setNewModelDownloadEndpoint] = useState('');
+
+    // Edit Model State (category can be changed in config form)
+    const [editingCategory, setEditingCategory] = useState<'IMAGE' | 'VIDEO' | 'CHAT' | null>(null);
+
+    // Refresh trigger
+    const [registryTick, setRegistryTick] = useState(0);
+
+    // File Input Ref for Import
+    const configInputRef = useRef<HTMLInputElement>(null);
+
+    // Load configs when opening
+    useEffect(() => {
+        if (isOpen) {
+            const newConfigs: Record<string, ModelConfig> = {};
+            Object.keys(MODEL_REGISTRY).forEach(key => {
+                newConfigs[key] = getModelConfig(key);
+            });
+            setConfigs(newConfigs);
+        }
+    }, [isOpen, registryTick]);
+
+    // Group models
+    const groupedModels = useMemo(() => {
+        // Initialize Other explicitly so it remains even if empty
+        const groups: Record<string, string[]> = { 'Other': [] };
+        
+        Object.keys(MODEL_REGISTRY).forEach(key => {
+            const def = MODEL_REGISTRY[key];
+            const provider = getProvider(key, def.name);
+            if (!groups[provider]) groups[provider] = [];
+            groups[provider].push(key);
+        });
+        return groups;
+    }, [registryTick]);
+
+    const providers = Object.keys(groupedModels).sort((a, b) => {
+        if (a === 'Custom Models') return -1;
+        if (b === 'Custom Models') return 1;
+        if (a === 'Other') return 1; // Keep Other at bottom
+        if (b === 'Other') return -1;
+        return a.localeCompare(b);
+    });
+
+    const updateConfig = (modelName: string, field: keyof ModelConfig, value: string) => {
+        setConfigs(prev => ({
+            ...prev,
+            [modelName]: { ...prev[modelName], [field]: value }
+        }));
+    };
+
+    const handleSave = (modelName: string) => {
+        if (configs[modelName]) {
+            saveModelConfig(modelName, configs[modelName]);
+        }
+        // Persist category/type change if the user modified it
+        const def = MODEL_REGISTRY[modelName];
+        if (def && editingCategory && editingCategory !== def.category) {
+            let strategyType: string;
+            switch (editingCategory) {
+                case 'IMAGE': strategyType = 'IMAGE_GEN'; break;
+                case 'VIDEO': strategyType = 'VIDEO_GEN_FORM'; break;
+                case 'CHAT':  strategyType = 'CHAT'; break;
+            }
+            def.category = editingCategory;
+            def.type = strategyType as any;
+            // Persist to custom model registry in localStorage
+            try {
+                const stored = localStorage.getItem('CUSTOM_MODEL_REGISTRY');
+                if (stored) {
+                    const custom = JSON.parse(stored);
+                    if (custom[modelName]) {
+                        custom[modelName].category = editingCategory;
+                        custom[modelName].type = strategyType;
+                        localStorage.setItem('CUSTOM_MODEL_REGISTRY', JSON.stringify(custom));
+                    }
+                }
+            } catch (e) {}
+            window.dispatchEvent(new Event('modelRegistryUpdated'));
+            setRegistryTick(prev => prev + 1);
+        }
+        setEditingModelKey(null);
+    };
+
+    const startCreation = () => {
+        setNewModelType(null);
+        setNewModelName('');
+        setNewModelId('');
+        setNewModelKey('');
+        setNewModelBaseUrl('');
+        setNewModelEndpoint('');
+        setNewModelQueryEndpoint('');
+        setNewModelDownloadEndpoint('');
+        setIsCreating(true);
+    };
+
+    const confirmCreation = () => {
+        if (!newModelName || !newModelId || !newModelType) return;
+        
+        let strategyType: string;
+        let defaultEndpoint: string;
+        switch (newModelType) {
+            case 'IMAGE': strategyType = 'IMAGE_GEN'; defaultEndpoint = '/v1/images/generations'; break;
+            case 'VIDEO': strategyType = 'VIDEO_GEN_FORM'; defaultEndpoint = '/v1/videos'; break;
+            case 'CHAT':  strategyType = 'CHAT';         defaultEndpoint = '/v1/chat/completions'; break;
+        }
+        
+        registerCustomModel(newModelName, {
+            id: newModelId,
+            name: newModelName,
+            type: strategyType as any,
+            category: newModelType,
+            defaultEndpoint: defaultEndpoint,
+            defaultBaseUrl: newModelBaseUrl || undefined,
+            defaultQueryEndpoint: newModelType === 'VIDEO' ? (newModelQueryEndpoint || '/v1/video/query') : undefined,
+            defaultDownloadEndpoint: newModelType === 'VIDEO' ? (newModelDownloadEndpoint || '/v1/files/retrieve') : undefined
+        });
+
+        // Immediately save config so user doesn't need to click into the card
+        saveModelConfig(newModelName, {
+            baseUrl: newModelBaseUrl || '',
+            key: newModelKey || '',
+            modelId: newModelId,
+            endpoint: newModelEndpoint || defaultEndpoint,
+            queryEndpoint: newModelType === 'VIDEO' ? (newModelQueryEndpoint || '/v1/video/query') : undefined,
+            downloadEndpoint: newModelType === 'VIDEO' ? (newModelDownloadEndpoint || '/v1/files/retrieve') : undefined
+        });
+
+        setConfigs(prev => ({
+            ...prev,
+            [newModelName]: getModelConfig(newModelName)
+        }));
+
+        setRegistryTick(prev => prev + 1);
+        setIsCreating(false);
+        setNewModelType(null);
+        setEditingModelKey(newModelName);
+        setSelectedProvider('Other');
+    };
+
+    // --- Import / Export Handlers ---
+    const handleExportConfig = () => {
+        const exportData: any = {
+            version: 1,
+            timestamp: new Date().toISOString(),
+            configs: {},
+            customModels: {}
+        };
+
+        // Export Custom Models
+        try {
+            const customModels = localStorage.getItem('CUSTOM_MODEL_REGISTRY');
+            if (customModels) {
+                exportData.customModels = JSON.parse(customModels);
+            }
+        } catch (e) { console.error("Error exporting custom models", e); }
+
+        // Export Configurations
+        Object.keys(MODEL_REGISTRY).forEach(key => {
+            const config = getModelConfig(key);
+            // Only export if customized (has key or modified endpoint)
+            if (config.key || config.endpoint !== MODEL_REGISTRY[key].defaultEndpoint) {
+                exportData.configs[key] = config;
+            }
+        });
+
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `ai-studio-config-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    };
+
+    const handleImportConfig = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            try {
+                const data = JSON.parse(event.target?.result as string);
+                
+                let importedCount = 0;
+
+                // Import Custom Models
+                if (data.customModels) {
+                    Object.entries(data.customModels).forEach(([key, val]: [string, any]) => {
+                         registerCustomModel(key, val);
+                    });
+                }
+
+                // Import Configs
+                if (data.configs) {
+                    Object.entries(data.configs).forEach(([key, val]: [string, any]) => {
+                        saveModelConfig(key, val as ModelConfig);
+                        importedCount++;
+                    });
+                }
+                
+                // Force refresh
+                setRegistryTick(prev => prev + 1);
+                
+                // Also update local state 'configs' to reflect changes immediately
+                const newConfigs: Record<string, ModelConfig> = {};
+                // We re-fetch from registry because custom models might have been added
+                // Note: MODEL_REGISTRY is updated in memory by registerCustomModel
+                Object.keys(MODEL_REGISTRY).forEach(key => {
+                    newConfigs[key] = getModelConfig(key);
+                });
+                setConfigs(newConfigs);
+
+                alert(`Configuration imported successfully! (${importedCount} settings updated)`);
+            } catch (err) {
+                console.error(err);
+                alert('Failed to import configuration: Invalid file format.');
+            }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+    };
+
+    // Styling
+    const baseBg = isDark ? 'bg-[#18181b]' : 'bg-white';
+    const textMain = isDark ? 'text-gray-100' : 'text-gray-900';
+    const textSub = isDark ? 'text-gray-400' : 'text-gray-500';
+    const borderMain = isDark ? 'border-zinc-800' : 'border-gray-100';
+    
+    const sidebarBg = isDark ? 'bg-[#18181b] border-zinc-800' : 'bg-white border-gray-100';
+    const sidebarItemActive = isDark ? 'bg-zinc-800/80 text-white border-l-2 border-cyan-400' : 'bg-cyan-50/50 text-cyan-700 border-l-2 border-cyan-500 font-semibold';
+    const sidebarItemInactive = isDark ? 'text-gray-400 hover:bg-zinc-800/50 hover:text-gray-200 border-l-2 border-transparent' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900 border-l-2 border-transparent';
+
+    const cardBg = isDark ? 'bg-[#1e1e20] border-zinc-700/50' : 'bg-white border-gray-100 shadow-sm';
+    const badgeImage = isDark ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' : 'bg-purple-50 text-purple-600 border-purple-100';
+    const badgeVideo = isDark ? 'bg-orange-500/10 text-orange-400 border-orange-500/20' : 'bg-orange-50 text-orange-600 border-orange-100';
+    const badgeChat = isDark ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' : 'bg-cyan-50 text-cyan-600 border-cyan-100';
+
+    const isProviderConnected = (provider: string) => {
+        const models = groupedModels[provider] || [];
+        return models.some(key => configs[key]?.key && configs[key].key.length > 0);
+    };
+
+    const hasKey = (key: string) => {
+        return configs[key]?.key && configs[key].key.length > 0;
+    };
+
+    const renderConfigForm = () => {
+        if (!editingModelKey) return null;
+        const config = configs[editingModelKey];
+        if (!config) return null;
+        const def = MODEL_REGISTRY[editingModelKey];
+        // Use editingCategory if user changed it, otherwise use def.category
+        const effectiveCategory = editingCategory || def.category;
+        const isVideo = effectiveCategory === 'VIDEO';
+
+        return (
+            <div className="h-full flex flex-col animate-in fade-in slide-in-from-right-4 duration-300">
+                 <div className="flex items-center gap-4 mb-4 pb-4 border-b border-dashed border-gray-500/20">
+                    <button onClick={() => { setEditingModelKey(null); setEditingCategory(null); }} className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-white/5 text-gray-400' : 'hover:bg-gray-100 text-gray-500'}`}>
+                        <Icons.ChevronLeft size={20} />
+                    </button>
+                    <div>
+                        <h2 className={`text-lg font-bold ${textMain}`}>{def.name}</h2>
+                        <p className={`text-xs font-mono ${textSub}`}>{def.id}</p>
+                    </div>
+                 </div>
+
+                 <div className="flex-1 overflow-y-auto space-y-5 pr-2 custom-scrollbar">
+                     {/* Type Selector */}
+                     <div>
+                        <label className={`text-[10px] font-bold uppercase tracking-wider mb-2 ${textSub}`}>Type</label>
+                        <div className="flex gap-2">
+                            {(['IMAGE', 'CHAT', 'VIDEO'] as const).map(t => (
+                                <button key={t}
+                                    onClick={() => {
+                                        setEditingCategory(t);
+                                        // Auto-fill default endpoint if current one matches the previous type default
+                                        if (t === 'IMAGE' && (!config.endpoint || config.endpoint === def.defaultEndpoint || config.endpoint === '/v1/videos' || config.endpoint === '/v1/chat/completions')) {
+                                            updateConfig(editingModelKey, 'endpoint', '/v1/images/generations');
+                                        } else if (t === 'VIDEO' && (!config.endpoint || config.endpoint === def.defaultEndpoint || config.endpoint === '/v1/images/generations' || config.endpoint === '/v1/chat/completions')) {
+                                            updateConfig(editingModelKey, 'endpoint', '/v1/videos');
+                                        } else if (t === 'CHAT' && (!config.endpoint || config.endpoint === def.defaultEndpoint || config.endpoint === '/v1/images/generations' || config.endpoint === '/v1/videos')) {
+                                            updateConfig(editingModelKey, 'endpoint', '/v1/chat/completions');
+                                        }
+                                    }}
+                                    className={`px-4 py-2 rounded-lg text-xs font-bold border transition-colors ${
+                                        effectiveCategory === t
+                                            ? (t === 'IMAGE' ? 'bg-purple-500/20 text-purple-400 border-purple-500/40' : t === 'VIDEO' ? 'bg-orange-500/20 text-orange-400 border-orange-500/40' : 'bg-cyan-500/20 text-cyan-400 border-cyan-500/40')
+                                            : (isDark ? 'border-zinc-700 text-gray-400 hover:border-zinc-500' : 'border-gray-200 text-gray-500 hover:border-gray-300')
+                                    }`}
+                                >
+                                    {t}
+                                </button>
+                            ))}
+                        </div>
+                     </div>
+
+                     <div className="space-y-1.5">
+                        <label className={`text-[10px] font-bold uppercase tracking-wider ${textSub}`}>API Key</label>
+                        <div className="relative">
+                            <input 
+                                type="password" 
+                                className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border transition-all ${isDark ? 'bg-black/30 border-zinc-700 focus:border-cyan-500/50 text-white' : 'bg-gray-50 border-gray-200 focus:border-cyan-500 text-gray-900'}`}
+                                value={config.key || ''} 
+                                onChange={(e) => updateConfig(editingModelKey, 'key', e.target.value)}
+                                placeholder="sk-..."
+                            />
+                        </div>
+                     </div>
+
+                     <div className="space-y-1.5">
+                        <label className={`text-[10px] font-bold uppercase tracking-wider ${textSub}`}>Base URL</label>
+                        <input 
+                            type="text" 
+                            className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border transition-all ${isDark ? 'bg-black/30 border-zinc-700 focus:border-cyan-500/50 text-white' : 'bg-gray-50 border-gray-200 focus:border-cyan-500 text-gray-900'}`}
+                            value={config.baseUrl || ''} 
+                            onChange={(e) => updateConfig(editingModelKey, 'baseUrl', e.target.value)}
+                            placeholder="https://api.example.com"
+                        />
+                     </div>
+                     
+                     <div className="space-y-1.5">
+                        <label className={`text-[10px] font-bold uppercase tracking-wider ${textSub}`}>Model ID</label>
+                        <input 
+                            type="text" 
+                            className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border transition-all ${isDark ? 'bg-black/30 border-zinc-700 focus:border-cyan-500/50 text-white' : 'bg-gray-50 border-gray-200 focus:border-cyan-500 text-gray-900'}`}
+                            value={config.modelId || ''} 
+                            onChange={(e) => updateConfig(editingModelKey, 'modelId', e.target.value)}
+                            placeholder={def.id}
+                        />
+                     </div>
+
+                     <div className="space-y-1.5">
+                        <label className={`text-[10px] font-bold uppercase tracking-wider ${textSub}`}>Endpoint</label>
+                        <input 
+                            type="text" 
+                            className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border transition-all ${isDark ? 'bg-black/30 border-zinc-700 focus:border-cyan-500/50 text-white' : 'bg-gray-50 border-gray-200 focus:border-cyan-500 text-gray-900'}`}
+                            value={config.endpoint || ''} 
+                            onChange={(e) => updateConfig(editingModelKey, 'endpoint', e.target.value)}
+                        />
+                     </div>
+
+                     {isVideo && (
+                        <>
+                            <div className="space-y-1.5">
+                                <label className={`text-[10px] font-bold uppercase tracking-wider ${textSub}`}>Query Endpoint</label>
+                                <input 
+                                    type="text" 
+                                    className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border transition-all ${isDark ? 'bg-black/30 border-zinc-700 focus:border-cyan-500/50 text-white' : 'bg-gray-50 border-gray-200 focus:border-cyan-500 text-gray-900'}`}
+                                    value={config.queryEndpoint || ''} 
+                                    onChange={(e) => updateConfig(editingModelKey, 'queryEndpoint', e.target.value)}
+                                    placeholder="/v1/video/query"
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className={`text-[10px] font-bold uppercase tracking-wider ${textSub}`}>Download Endpoint</label>
+                                <input 
+                                    type="text" 
+                                    className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border transition-all ${isDark ? 'bg-black/30 border-zinc-700 focus:border-cyan-500/50 text-white' : 'bg-gray-50 border-gray-200 focus:border-cyan-500 text-gray-900'}`}
+                                    value={config.downloadEndpoint || ''} 
+                                    onChange={(e) => updateConfig(editingModelKey, 'downloadEndpoint', e.target.value)}
+                                    placeholder="/v1/files/retrieve"
+                                />
+                            </div>
+                        </>
+                     )}
+                 </div>
+
+                 <div className="pt-4 flex justify-end gap-2">
+                     <button onClick={() => { setEditingModelKey(null); setEditingCategory(null); }} className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${isDark ? 'hover:bg-white/5 text-gray-400' : 'hover:bg-gray-100 text-gray-600'}`}>Cancel</button>
+                     <button onClick={() => handleSave(editingModelKey)} className="px-6 py-2 rounded-lg text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-white shadow-lg shadow-cyan-500/20">Save Configuration</button>
+                 </div>
+            </div>
+        );
+    };
+
+    const renderCreationDialog = () => (
+        <div className="flex-1 p-4 md:p-10 flex items-center justify-center animate-in fade-in zoom-in-95 duration-200 overflow-y-auto">
+            <div className={`w-full max-w-lg p-6 md:p-8 rounded-2xl border ${isDark ? 'bg-[#1e1e20] border-zinc-700' : 'bg-white border-gray-200'} shadow-2xl`}>
+                <h3 className={`text-lg font-bold mb-6 ${textMain}`}>Add Custom Model</h3>
+                <div className="space-y-4">
+                    {/* Type Selector */}
+                    <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${textSub}`}>Type <span className="text-red-400">*</span></label>
+                        <div className="flex gap-2">
+                            {(['IMAGE', 'CHAT', 'VIDEO'] as const).map(t => (
+                                <button key={t}
+                                    onClick={() => { setNewModelType(t); if (t === 'IMAGE') { setNewModelEndpoint('/v1/images/generations'); setNewModelQueryEndpoint(''); setNewModelDownloadEndpoint(''); } else if (t === 'VIDEO') { setNewModelEndpoint('/v1/videos'); setNewModelQueryEndpoint('/v1/video/query'); setNewModelDownloadEndpoint('/v1/files/retrieve'); } else { setNewModelEndpoint('/v1/chat/completions'); setNewModelQueryEndpoint(''); setNewModelDownloadEndpoint(''); } }}
+                                    className={`px-4 py-2 rounded-lg text-xs font-bold border transition-colors ${
+                                        newModelType === t
+                                            ? (t === 'IMAGE' ? 'bg-purple-500/20 text-purple-400 border-purple-500/40' : t === 'VIDEO' ? 'bg-orange-500/20 text-orange-400 border-orange-500/40' : 'bg-cyan-500/20 text-cyan-400 border-cyan-500/40')
+                                            : (isDark ? 'border-zinc-700 text-gray-400 hover:border-zinc-500' : 'border-gray-200 text-gray-500 hover:border-gray-300')
+                                    }`}
+                                >
+                                    {t}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Name */}
+                    <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${textSub}`}>Name <span className="text-red-400">*</span></label>
+                        <input type="text" className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border ${isDark ? 'bg-black/30 border-zinc-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} placeholder="My Model" value={newModelName} onChange={(e) => setNewModelName(e.target.value)} autoFocus />
+                    </div>
+                    {/* Model ID */}
+                    <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${textSub}`}>Model ID <span className="text-red-400">*</span></label>
+                        <input type="text" className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border ${isDark ? 'bg-black/30 border-zinc-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} placeholder="model-v1" value={newModelId} onChange={(e) => setNewModelId(e.target.value)} />
+                    </div>
+                    {/* API Key */}
+                    <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${textSub}`}>API Key</label>
+                        <input type="password" className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border ${isDark ? 'bg-black/30 border-zinc-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} placeholder="sk-..." value={newModelKey} onChange={(e) => setNewModelKey(e.target.value)} />
+                    </div>
+                    {/* Base URL */}
+                    <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${textSub}`}>Base URL</label>
+                        <input type="text" className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border ${isDark ? 'bg-black/30 border-zinc-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} placeholder="https://api.example.com" value={newModelBaseUrl} onChange={(e) => setNewModelBaseUrl(e.target.value)} />
+                    </div>
+                    {/* Endpoint */}
+                    <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${textSub}`}>Endpoint</label>
+                        <input type="text" className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border ${isDark ? 'bg-black/30 border-zinc-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} placeholder={newModelType === 'VIDEO' ? '/v1/videos' : newModelType === 'CHAT' ? '/v1/chat/completions' : '/v1/images/generations'} value={newModelEndpoint} onChange={(e) => setNewModelEndpoint(e.target.value)} />
+                    </div>
+                    {/* VIDEO-only fields */}
+                    {newModelType === 'VIDEO' && (
+                        <>
+                            <div>
+                                <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${textSub}`}>Query Endpoint</label>
+                                <input type="text" className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border ${isDark ? 'bg-black/30 border-zinc-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} placeholder="/v1/video/query" value={newModelQueryEndpoint} onChange={(e) => setNewModelQueryEndpoint(e.target.value)} />
+                            </div>
+                            <div>
+                                <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${textSub}`}>Download Endpoint</label>
+                                <input type="text" className={`w-full px-3 py-2.5 rounded-lg text-sm outline-none border ${isDark ? 'bg-black/30 border-zinc-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'}`} placeholder="/v1/files/retrieve" value={newModelDownloadEndpoint} onChange={(e) => setNewModelDownloadEndpoint(e.target.value)} />
+                            </div>
+                        </>
+                    )}
+                </div>
+                <div className="flex gap-3 mt-8">
+                    <button onClick={() => { setIsCreating(false); setNewModelType(null); }} className={`flex-1 py-2.5 rounded-lg text-xs font-bold ${isDark ? 'bg-white/5 text-gray-400' : 'bg-gray-100 text-gray-600'}`}>Cancel</button>
+                    <button onClick={confirmCreation} disabled={!newModelName || !newModelId || !newModelType} className="flex-1 py-2.5 rounded-lg text-xs font-bold bg-cyan-500 text-white disabled:opacity-50">Create</button>
+                </div>
+            </div>
+        </div>
+    );
+
+    if (!isOpen) return null;
+
+    return (
+        <div className="fixed inset-0 z-[250] flex items-center justify-center md:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose} onTouchEnd={(e) => { e.preventDefault(); onClose(); }}>
+            <div className={`w-full h-full md:max-w-6xl md:h-[85vh] md:rounded-2xl overflow-hidden flex flex-col md:flex-row shadow-2xl border-0 md:border ${isDark ? 'bg-[#0B0C0E] border-zinc-800' : 'bg-white border-gray-200'}`} onClick={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
+                
+                {/* Sidebar - Collapsible or top/bottom on mobile? Let's stack vertical on mobile */}
+                <div className={`w-full md:w-64 flex flex-col border-b md:border-b-0 md:border-r ${sidebarBg} max-h-[35vh] md:max-h-full`}>
+                    <div className="p-4 md:p-6 pb-2 md:pb-4 border-b border-dashed border-gray-500/10 flex justify-between items-center md:block">
+                        <div className={`flex items-center gap-3`}>
+                            <div className="p-2 bg-cyan-500 rounded-lg shadow-lg shadow-cyan-500/20"><Icons.Settings size={18} className="text-white"/></div>
+                            <h2 className={`font-bold text-base ${textMain}`}>API Manager</h2>
+                        </div>
+                        {/* Mobile close button for convenience */}
+                        <button onClick={onClose} className="md:hidden p-2 text-gray-500"><Icons.X size={20}/></button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto py-2 md:py-6 px-4 space-y-1 md:space-y-2 custom-scrollbar">
+                        <div className={`px-2 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 md:mb-2`}>Service Providers <span className="ml-1 opacity-50">{providers.length}</span></div>
+                        {providers.map(provider => {
+                            const ProviderIcon = PROVIDER_ICONS[provider] || Icons.Database;
+                            const isActive = selectedProvider === provider;
+                            const isConnected = isProviderConnected(provider);
+                            
+                            return (
+                                <button
+                                    key={provider}
+                                    onClick={() => { setSelectedProvider(provider); setEditingModelKey(null); setIsCreating(false); }}
+                                    className={`w-full flex items-center justify-between px-3 py-2 md:py-3 rounded-lg text-xs transition-colors duration-200 group ${isActive ? sidebarItemActive : sidebarItemInactive}`}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <ProviderIcon size={14} className={isActive ? 'text-cyan-600 dark:text-cyan-400' : isDark ? 'text-zinc-500' : 'text-gray-400'} />
+                                        <span className="font-medium">{provider}</span>
+                                    </div>
+                                    {isConnected && (
+                                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]"></div>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* Footer Actions */}
+                    <div className={`p-4 border-t mt-auto ${isDark ? 'border-zinc-800' : 'border-gray-200'} hidden md:block`}>
+                        <div className="grid grid-cols-2 gap-2">
+                            <button 
+                                onClick={() => configInputRef.current?.click()} 
+                                className={`flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-colors ${isDark ? 'bg-zinc-800 text-gray-300 hover:bg-zinc-700 hover:text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900'}`}
+                            >
+                                <Icons.Upload size={14} /> Import
+                            </button>
+                            <button 
+                                onClick={handleExportConfig} 
+                                className={`flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-colors ${isDark ? 'bg-zinc-800 text-gray-300 hover:bg-zinc-700 hover:text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900'}`}
+                            >
+                                <Icons.Download size={14} /> Export
+                            </button>
+                        </div>
+                        <input type="file" ref={configInputRef} hidden accept=".json" onChange={handleImportConfig} />
+                    </div>
+                </div>
+
+                {/* Main Content */}
+                <div className={`flex-1 flex flex-col min-w-0 ${baseBg} overflow-hidden`}>
+                    {isCreating ? renderCreationDialog() : editingModelKey ? (
+                        <div className="flex-1 p-4 md:p-8 overflow-hidden h-full">{renderConfigForm()}</div>
+                    ) : (
+                        <>
+                            {/* Header */}
+                            <div className={`px-4 md:px-8 py-4 md:py-6 border-b flex items-center justify-between ${borderMain}`}>
+                                <div className="flex items-center gap-3">
+                                    <h1 className={`text-lg md:text-xl font-bold ${textMain}`}>{selectedProvider}</h1>
+                                    {isProviderConnected(selectedProvider) && (
+                                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold border border-emerald-500/20">Connected</span>
+                                    )}
+                                </div>
+                                <div className="flex gap-2">
+                                 <button onClick={startCreation} className={`px-3 py-1.5 rounded-md text-[10px] font-bold border transition-colors flex items-center gap-1.5 ${isDark ? 'border-zinc-700 hover:border-zinc-500 text-gray-300' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
+                                        <Icons.Plus size={12}/> <span className="hidden sm:inline">Custom Model</span><span className="sm:hidden">Add</span>
+                                     </button>
+                                </div>
+                            </div>
+
+                            {/* Grid - Key added for animation reset on provider change */}
+                            <div key={selectedProvider} className="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar animate-in fade-in slide-in-from-bottom-4 duration-300">
+                                {groupedModels[selectedProvider]?.length > 0 ? (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                        {groupedModels[selectedProvider]?.map(key => {
+                                            const def = MODEL_REGISTRY[key];
+                                            const isVideo = def.category === 'VIDEO';
+                                            const active = hasKey(key);
+
+                                            return (
+                                                <div 
+                                                    key={key} 
+                                                    onClick={() => setEditingModelKey(key)}
+                                                    className={`relative p-5 rounded-xl border cursor-pointer transition-all duration-200 hover:translate-y-[-2px] hover:shadow-md group flex flex-col justify-between min-h-[120px] md:min-h-[140px] ${cardBg} ${isDark ? 'hover:border-zinc-600' : 'hover:border-cyan-200'}`}
+                                                >
+                                                    <div className="flex justify-between items-start mb-3">
+                                                        <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border uppercase tracking-wider ${
+                                                            def.category === 'VIDEO' ? badgeVideo : def.category === 'CHAT' ? badgeChat : badgeImage
+                                                        }`}>
+                                                            {def.category}
+                                                        </span>
+                                                    </div>
+                                                    
+                                                    <div>
+                                                        <h3 className={`font-bold text-sm mb-1 ${textMain}`}>{def.name}</h3>
+                                                        <p className={`text-[10px] font-mono ${textSub} opacity-70 truncate`}>{def.id}</p>
+                                                    </div>
+
+                                                    <div className="flex items-center gap-2 mt-4">
+                                                        <div className={`w-2 h-2 rounded-full ${active ? 'bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.5)]' : (isDark ? 'bg-zinc-700' : 'bg-gray-300')}`}></div>
+                                                        <span className={`text-[10px] font-medium ${active ? (isDark ? 'text-gray-300' : 'text-gray-600') : (isDark ? 'text-zinc-600' : 'text-gray-400')}`}>
+                                                            {active ? 'Active' : 'Missing Key'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div className={`w-full h-full flex items-center justify-center ${textSub} text-xs italic`}>
+                                        No models in this group
+                                    </div>
+                                )}
+                            </div>
+                        </>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};

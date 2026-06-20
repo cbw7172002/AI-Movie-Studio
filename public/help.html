@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>帮助 - AI Movie Studio</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0B0C0E;
+      color: #E4E4E7;
+      line-height: 1.8;
+      padding: 40px 24px;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+    h2 { font-size: 18px; font-weight: 600; margin-top: 32px; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid #27272a; }
+    h3 { font-size: 15px; font-weight: 600; margin-top: 20px; margin-bottom: 8px; }
+    p { margin-bottom: 12px; color: #a1a1aa; font-size: 14px; }
+    ul { margin-bottom: 12px; padding-left: 20px; }
+    li { margin-bottom: 6px; color: #a1a1aa; font-size: 14px; }
+    .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 4px;
+      font-size: 11px; font-weight: 600; margin-right: 4px;
+    }
+    .tag-image { background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.25); }
+    .tag-video { background: rgba(249,115,22,0.15); color: #fb923c; border: 1px solid rgba(249,115,22,0.25); }
+    .tag-chat { background: rgba(6,182,212,0.15); color: #22d3ee; border: 1px solid rgba(6,182,212,0.25); }
+    .shortcut {
+      display: inline-block; padding: 1px 6px; border-radius: 3px;
+      background: #27272a; color: #e4e4e7; font-size: 12px;
+      font-family: monospace; border: 1px solid #3f3f46;
+    }
+    hr { border: none; border-top: 1px solid #27272a; margin: 32px 0; }
+    .copyright { color: #71717a; font-size: 13px; }
+    .dev { color: #71717a; font-size: 13px; margin-top: 16px; }
+    .qrcode { margin: 20px 0; text-align: center; }
+    .qrcode img { width: 200px; height: 200px; border-radius: 12px; border: 1px solid #27272a; }
+    .qrcode p { margin-top: 8px; color: #71717a; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <h1>AI Movie Studio - 帮助文档</h1>
+    <p>AI Movie Studio 是一个基于节点画布的 AI 创作工具，支持文生图、文生视频、创意描述等多种 AI 功能。</p>
+
+    <h2>快速上手</h2>
+    <p>从左侧工具栏拖拽节点到画布，连接节点即可构建 AI 工作流。</p>
+    <ul>
+      <li><span class="tag tag-image">图</span> 文生图节点 — 输入描述生成图片</li>
+      <li><span class="tag tag-video">视频</span> 文生视频节点 — 输入描述生成视频</li>
+      <li><span class="tag tag-chat">创意</span> 创意描述节点 — 创意文案辅助</li>
+      <li>原图节点 — 加载参考图片</li>
+    </ul>
+
+    <h2>键盘快捷键</h2>
+    <ul>
+      <li><span class="shortcut">Space</span> + 拖拽 — 平移画布</li>
+      <li><span class="shortcut">滚轮</span> — 缩放画布</li>
+      <li><span class="shortcut">Delete</span> — 删除选中节点</li>
+      <li><span class="shortcut">Ctrl+C</span> / <span class="shortcut">Ctrl+V</span> — 复制粘贴节点</li>
+      <li><span class="shortcut">Ctrl+A</span> — 全选节点</li>
+      <li><span class="shortcut">Ctrl+Z</span> / <span class="shortcut">Ctrl+Y</span> — 撤销/重做</li>
+    </ul>
+
+    <h2>节点操作</h2>
+    <ul>
+      <li>从节点右侧 <strong>输出端口</strong> 拖拽到另一个节点的 <strong>输入端口</strong> 创建连接</li>
+      <li>双击节点空白区域可快速编辑标题</li>
+      <li>右键节点打开上下文菜单，可复制、删除、替换图片</li>
+      <li>点击画布空白处按 <span class="shortcut">Q</span> 打开快速添加菜单</li>
+    </ul>
+
+    <h2>配置 API</h2>
+    <p>点击右上角 <strong>设置按钮</strong> 打开 API Manager，配置各服务商的 API Key 即可使用对应的 AI 模型。</p>
+    <ul>
+      <li>Google Gemini — 创意描述、图片生成</li>
+      <li>字节跳动（即梦）— 图片/视频生成</li>
+      <li>MiniMax（海螺）— 视频生成</li>
+      <li>可灵 Kling — 视频生成</li>
+      <li>更多模型支持正在加入...</li>
+    </ul>
+
+    <h2>工作流</h2>
+    <ul>
+      <li>点击左侧工具栏的 <strong>保存</strong> 按钮导出工作流文件</li>
+      <li>点击 <strong>加载</strong> 按钮导入之前保存的工作流</li>
+      <li>点击 <strong>新建</strong> 清空画布开始新工作流</li>
+    </ul>
+
+    <hr>
+
+    <h2>版权声明</h2>
+    <p class="copyright">部分界面图标和素材来源于网络，仅用于学习和演示目的。<br>如涉及版权问题，请联系我们，我们将及时处理。</p>
+
+    <h2>联系我们</h2>
+    <div class="qrcode">
+      <img src="/qcode.png" alt="微信公众号二维码" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+      <p>扫码关注微信公众号</p>
+    </div>
+
+    <p class="dev">开发者：重庆饭哥</p>
+
+  </div>
+</body>
+</html>

@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 制片厂 - 影视级 AI 创作平台</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <style>
+    :root {
+      --bg-primary: #020617;
+      --bg-secondary: #0f172a;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.4);
+      --nav-bg: rgba(2, 6, 23, 0.8);
+      --card-bg: rgba(30, 41, 59, 0.5);
+      --border: rgba(255, 255, 255, 0.1);
+      --particle-color: 255, 255, 255;
+      --line-opacity: 0.15;
+    }
+    [data-theme="light"] {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #ffffff;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --accent: #0284c7;
+      --accent-glow: rgba(2, 132, 199, 0.2);
+      --nav-bg: rgba(248, 250, 252, 0.95);
+      --card-bg: #ffffff;
+      --border: rgba(0, 0, 0, 0.08);
+      --particle-color: 100, 120, 255;
+      --line-opacity: 0.1;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease; }
+    body {
+      font-family: 'PingFang SC', 'Inter', system-ui, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+    a { text-decoration: none; }
+    canvas#bg-canvas {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      z-index: 0; pointer-events: none;
+    }
+    .navbar { z-index: 1000; }
+    footer, .section { position: relative; z-index: 1; }
+
+    /* === Nav === */
+    .navbar {
+      position: fixed; top: 0; width: 100%;
+      padding: 25px 5%;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 1000;
+      background: var(--nav-bg);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      font-size: 26px; font-weight: 900;
+      background: linear-gradient(to right, var(--accent), #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 1px;
+    }
+    .logo-sub {
+      font-size: 12px; font-weight: 400;
+      color: var(--text-sub);
+      -webkit-text-fill-color: var(--text-sub);
+      margin-left: 8px;
+    }
+    .nav-right { display: flex; align-items: center; gap: 40px; }
+    .nav-links { display: flex; gap: 30px; list-style: none; }
+    .nav-links a {
+      color: var(--text-main); text-decoration: none;
+      font-weight: 500; font-size: 15px; opacity: 0.7; transition: 0.3s;
+    }
+    .nav-links a:hover { opacity: 1; color: var(--accent); }
+    .theme-toggle {
+      cursor: pointer; width: 54px; height: 28px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      position: relative; display: flex; align-items: center; padding: 0 4px;
+    }
+    .toggle-ball {
+      width: 20px; height: 20px;
+      background: var(--accent);
+      border-radius: 50%;
+      transition: 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-size: 10px;
+    }
+    [data-theme="light"] .toggle-ball { transform: translateX(24px); }
+
+    /* === Hero === */
+    .hero {
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      padding: 120px 5% 80px;
+    }
+    .hero-content {
+      position: relative; z-index: 10;
+      text-align: center; max-width: 900px;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 20px;
+      border-radius: 50px;
+      font-size: 13px; font-weight: 600;
+      background: var(--accent-glow);
+      color: var(--accent);
+      border: 1px solid rgba(56,189,248,0.2);
+      margin-bottom: 28px;
+    }
+    .hero-title {
+      font-size: clamp(42px, 8vw, 90px);
+      font-weight: 900; margin-bottom: 20px; line-height: 1.1;
+      background: linear-gradient(180deg, var(--text-main) 0%, var(--text-sub) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-desc {
+      font-size: 18px; color: var(--text-sub);
+      max-width: 600px; margin: 0 auto 36px; line-height: 1.7;
+    }
+    .hero-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      padding: 15px 35px; border-radius: 50px; font-weight: 600;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+      transition: 0.3s; border: none; cursor: pointer; font-size: 15px;
+    }
+    .btn-primary {
+      background: var(--accent); color: white;
+      box-shadow: 0 10px 25px var(--accent-glow);
+    }
+    .btn-primary:hover { transform: scale(1.05); box-shadow: 0 15px 35px var(--accent-glow); }
+    .btn-ghost {
+      background: transparent; color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .hero-stats {
+      display: flex; justify-content: center; gap: 60px;
+      margin-top: 60px; flex-wrap: wrap;
+    }
+    .hero-stat { text-align: center; }
+    .hero-stat-num {
+      font-size: 36px; font-weight: 800;
+      background: linear-gradient(to right, var(--accent), #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-stat-label { font-size: 13px; color: var(--text-sub); margin-top: 4px; }
+
+    /* === Section === */
+    .section {
+      padding: 100px 5%; max-width: 1200px; margin: 0 auto;
+    }
+    .section-title {
+      font-size: 42px; font-weight: 800; text-align: center; margin-bottom: 16px;
+    }
+    .section-subtitle {
+      text-align: center; color: var(--text-sub); font-size: 17px; margin-bottom: 60px;
+    }
+
+    /* === Products === */
+    .products-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+    }
+    .product-card {
+      background: var(--card-bg); border: 1px solid var(--border);
+      border-radius: 20px; padding: 36px 28px;
+      transition: 0.3s; cursor: default;
+    }
+    .product-card:hover {
+      transform: translateY(-6px); border-color: var(--accent);
+      box-shadow: 0 20px 50px var(--accent-glow);
+    }
+    .product-icon {
+      width: 56px; height: 56px; border-radius: 16px;
+      background: var(--accent-glow);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; color: var(--accent); margin-bottom: 20px;
+    }
+    .product-card h3 { font-size: 20px; margin-bottom: 10px; }
+    .product-card p { font-size: 14px; color: var(--text-sub); line-height: 1.7; }
+    .product-tag {
+      display: inline-block; margin-top: 16px;
+      padding: 4px 14px; border-radius: 20px;
+      font-size: 12px; font-weight: 600;
+      background: var(--accent-glow); color: var(--accent);
+    }
+
+    /* === Features === */
+    .features-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px;
+    }
+    .feature-card {
+      background: var(--card-bg); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px 24px;
+      display: flex; gap: 18px; align-items: flex-start;
+      transition: 0.3s;
+    }
+    .feature-card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 10px 30px var(--accent-glow);
+    }
+    .feature-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: var(--accent-glow); color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .feature-card h3 { font-size: 16px; margin-bottom: 4px; }
+    .feature-card p { font-size: 14px; color: var(--text-sub); line-height: 1.6; }
+
+    /* === How it works === */
+    .steps-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;
+    }
+    .step-card {
+      text-align: center; padding: 32px 20px;
+      background: var(--card-bg); border: 1px solid var(--border);
+      border-radius: 16px; transition: 0.3s;
+    }
+    .step-card:hover { border-color: var(--accent); }
+    .step-num {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--accent-glow); color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700; margin: 0 auto 16px;
+    }
+    .step-card h3 { font-size: 16px; margin-bottom: 8px; }
+    .step-card p { font-size: 13px; color: var(--text-sub); line-height: 1.6; }
+
+    /* === CTA === */
+    .cta-section {
+      text-align: center; padding: 80px 5% 100px;
+    }
+    .cta-section h2 { font-size: clamp(28px, 4vw, 42px); margin-bottom: 16px; }
+    .cta-section p { color: var(--text-sub); font-size: 16px; margin-bottom: 32px; }
+
+    /* === Footer === */
+    footer {
+      padding: 40px 5%; text-align: center;
+      border-top: 1px solid var(--border);
+      background: var(--bg-secondary);
+      position: relative; z-index: 1;
+    }
+    footer .logo { margin-bottom: 12px; display: inline-block; }
+    footer p { color: var(--text-sub); font-size: 13px; }
+
+    /* === Hamburger === */
+    .hamburger {
+      display: none; flex-direction: column; gap: 5px;
+      cursor: pointer; padding: 5px; z-index: 1001;
+    }
+    .hamburger span {
+      display: block; width: 24px; height: 2px;
+      background: var(--text-main); border-radius: 2px; transition: 0.3s;
+    }
+    .hamburger.active span:nth-child(1) { transform: rotate(45deg) translate(5px,5px); }
+    .hamburger.active span:nth-child(2) { opacity: 0; }
+    .hamburger.active span:nth-child(3) { transform: rotate(-45deg) translate(5px,-5px); }
+    .mobile-menu {
+      position: fixed; top: 0; right: -100%;
+      width: 70%; max-width: 300px; height: 100vh;
+      background: var(--bg-secondary);
+      border-left: 1px solid var(--border);
+      z-index: 1002; padding: 80px 30px 30px;
+      transition: right 0.3s ease;
+    }
+    .mobile-menu.open { right: 0; }
+    .mobile-menu ul { list-style: none; }
+    .mobile-menu ul li { margin-bottom: 24px; }
+    .mobile-menu ul li a {
+      color: var(--text-main); text-decoration: none;
+      font-size: 18px; font-weight: 500; opacity: 0.7; transition: 0.3s;
+    }
+    .mobile-menu ul li a:hover { opacity: 1; color: var(--accent); }
+    .mobile-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5); z-index: 1001; display: none;
+    }
+    .mobile-overlay.show { display: block; }
+
+    /* === Responsive === */
+    @media (max-width: 1024px) {
+      .products-grid { grid-template-columns: repeat(2, 1fr); }
+      .steps-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 992px) {
+      .navbar { padding: 15px 5%; }
+      .nav-links { display: none; }
+      .hamburger { display: flex; }
+    }
+    @media (max-width: 768px) {
+      .hero { min-height: auto; padding: 100px 5% 60px; }
+      .hero-title { font-size: 36px; }
+      .hero-stats { gap: 28px; margin-top: 40px; }
+      .hero-stat-num { font-size: 28px; }
+      .section { padding: 60px 5%; }
+      .section-title { font-size: 28px; }
+      .section-subtitle { font-size: 15px; margin-bottom: 36px; }
+      .products-grid { grid-template-columns: 1fr; gap: 16px; }
+      .features-grid { grid-template-columns: 1fr; gap: 16px; }
+      .steps-grid { grid-template-columns: 1fr; gap: 14px; }
+      .product-card { padding: 24px 20px; }
+      .product-card h3 { font-size: 17px; }
+      .cta-section { padding: 50px 5% 60px; }
+    }
+    @media (max-width: 480px) {
+      .navbar { padding: 12px 4%; }
+      .logo { font-size: 20px; }
+      .hero-title { font-size: 28px; }
+      .hero-desc { font-size: 15px; }
+      .hero-actions { flex-direction: column; width: 100%; }
+      .hero-actions .btn { width: 100%; justify-content: center; }
+      .section-title { font-size: 24px; }
+    }
+    @media (hover: none) and (pointer: coarse) {
+      .product-card:hover { transform: none; box-shadow: none; }
+      .feature-card:hover { transform: none; box-shadow: none; }
+      .btn-primary:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Nav -->
+  <nav class="navbar">
+    <div>
+      <span class="logo">AI 制片厂</span>
+      <span class="logo-sub">AI Movie Studio</span>
+    </div>
+    <div class="nav-right">
+      <ul class="nav-links">
+        <li><a href="#products">产品</a></li>
+        <li><a href="#features">功能</a></li>
+        <li><a href="#how">流程</a></li>
+        <li><a href="http://canvas.cqllx365.com" style="opacity:1;color:var(--accent);font-weight:600;">进入画布 <i class="fas fa-arrow-right" style="font-size:12px;margin-left:4px;"></i></a></li>
+      </ul>
+      <div class="theme-toggle" onclick="toggleTheme()">
+        <div class="toggle-ball"><i id="theme-icon" class="fas fa-moon"></i></div>
+      </div>
+      <div class="hamburger" onclick="toggleMobileMenu()">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Menu -->
+  <div class="mobile-overlay" id="mobileOverlay" onclick="closeMobileMenu()"></div>
+  <div class="mobile-menu" id="mobileMenu">
+    <ul>
+      <li><a href="#products" onclick="closeMobileMenu()">产品</a></li>
+      <li><a href="#features" onclick="closeMobileMenu()">功能</a></li>
+      <li><a href="#how" onclick="closeMobileMenu()">流程</a></li>
+      <li><a href="http://canvas.cqllx365.com" onclick="closeMobileMenu()" style="color:var(--accent)">进入画布 →</a></li>
+    </ul>
+  </div>
+
+  <!-- Hero -->
+  <section class="hero" id="home">
+    <div class="hero-content">
+      <div class="hero-badge">
+        <i class="fas fa-film"></i>
+        <span>影视级 AI 创作平台</span>
+      </div>
+      <h1 class="hero-title">AI 制片厂</h1>
+      <p class="hero-desc">从剧本创作到成片输出，AI 驱动全流程影视制作。<br>在无限画布中连接创意节点，让每一个灵感都被看见。</p>
+      <div class="hero-actions">
+        <a href="http://canvas.cqllx365.com" class="btn btn-primary">
+          开始创作 <i class="fas fa-arrow-right"></i>
+        </a>
+        <a href="#products" class="btn btn-ghost">
+          了解产品 <i class="fas fa-chevron-down"></i>
+        </a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="hero-stat-num">6+</div>
+          <div class="hero-stat-label">AI 节点工具</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num">4</div>
+          <div class="hero-stat-label">大模型接入</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num">∞</div>
+          <div class="hero-stat-label">无限可能</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Products -->
+  <section class="section" id="products">
+    <h2 class="section-title">产品矩阵</h2>
+    <p class="section-subtitle">覆盖影视制作全流程的 AI 工具集</p>
+    <div class="products-grid">
+      <div class="product-card">
+        <div class="product-icon"><i class="fas fa-robot"></i></div>
+        <h3>角色设计</h3>
+        <p>AI 生成角色三视图、表情九宫格、服装特写，快速构建统一视觉风格的虚拟角色资产库。</p>
+        <span class="product-tag">角色资产</span>
+      </div>
+      <div class="product-card">
+        <div class="product-icon"><i class="fas fa-feather"></i></div>
+        <h3>AI 剧本</h3>
+        <p>基于提示词智能生成剧本、对白、场景描述，支持创意发散与结构优化。</p>
+        <span class="product-tag">文案生成</span>
+      </div>
+      <div class="product-card">
+        <div class="product-icon"><i class="fas fa-image"></i></div>
+        <h3>文生图</h3>
+        <p>接入即梦、Gemini 等模型，从文字描述生成高质量图片，支持风格控制与迭代优化。</p>
+        <span class="product-tag">图片生成</span>
+      </div>
+      <div class="product-card">
+        <div class="product-icon"><i class="fas fa-video"></i></div>
+        <h3>文生视频</h3>
+        <p>集成 MiniMax、可灵 Kling、即梦视频模型，文字直接生成短视频片段。</p>
+        <span class="product-tag">视频生成</span>
+      </div>
+      <div class="product-card">
+        <div class="product-icon"><i class="fas fa-project-diagram"></i></div>
+        <h3>节点工作流</h3>
+        <p>在无限画布上自由连接各功能节点，构建从创意到成片的自动化管线。</p>
+        <span class="product-tag">工作流</span>
+      </div>
+      <div class="product-card">
+        <div class="product-icon"><i class="fas fa-cloud"></i></div>
+        <h3>云端资产库</h3>
+        <p>WebDAV 云素材管理，角色立绘、场景参考批量导入，团队协作共享。</p>
+        <span class="product-tag">资产管理</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="section" id="features">
+    <h2 class="section-title">核心功能</h2>
+    <p class="section-subtitle">为何选择 AI 制片厂</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-puzzle-piece"></i></div>
+        <div>
+          <h3>节点化创作</h3>
+          <p>像拼图一样组合 AI 能力，每个节点独立可调，所见即所得。</p>
+        </div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-cubes"></i></div>
+        <div>
+          <h3>多模型接入</h3>
+          <p>集成 Google Gemini、字节即梦、MiniMax、可灵 Kling，自由切换。</p>
+        </div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-sync"></i></div>
+        <div>
+          <h3>迭代推演</h3>
+          <p>不满足于单次生成，在画布上不断调整参数，持续优化直到满意。</p>
+        </div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><i class="fas fa-database"></i></div>
+        <div>
+          <h3>云端同步</h3>
+          <p>WebDAV 云存储，素材跨设备同步，随时取用角色库和参考图。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="section" id="how">
+    <h2 class="section-title">创作流程</h2>
+    <p class="section-subtitle">四步完成影视级内容创作</p>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <h3>构思创意</h3>
+        <p>在画布上写下你的灵感，或使用 AI 辅助生成剧本与场景描述。</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <h3>生成素材</h3>
+        <p>连接文生图、文生视频节点，AI 根据描述生成视觉素材。</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <h3>迭代优化</h3>
+        <p>不断调整提示词与参数，精选最佳结果推进创作。</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">4</div>
+        <h3>导出成片</h3>
+        <p>保存工作流，导出作品，分享你的影视创作。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <div class="cta-section section">
+    <h2>准备好开始创作了吗？</h2>
+    <p>免费使用，无需配置，打开浏览器即可开始。</p>
+    <a href="http://canvas.cqllx365.com" class="btn btn-primary" style="font-size:17px;padding:16px 44px;">
+      进入画布 <i class="fas fa-arrow-right"></i>
+    </a>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="logo">AI 制片厂</div>
+    <p>© 2026 AI Movie Studio · 开发者：重庆饭哥</p>
+    <p style="margin-top:6px;font-size:12px;">基于 <a href="http://canvas.cqllx365.com" style="color:var(--accent)">AI 制片厂</a> 构建 · 仅供学习和演示目的</p>
+  </footer>
+
+  <script>
+    function toggleMobileMenu() {
+      document.getElementById('mobileMenu').classList.toggle('open');
+      document.getElementById('mobileOverlay').classList.toggle('show');
+      document.querySelector('.hamburger').classList.toggle('active');
+    }
+    function closeMobileMenu() {
+      document.getElementById('mobileMenu').classList.remove('open');
+      document.getElementById('mobileOverlay').classList.remove('show');
+      document.querySelector('.hamburger').classList.remove('active');
+    }
+    (function initTheme() {
+      const htmlEl = document.documentElement;
+      const saved = localStorage.getItem('theme') || 'dark';
+      htmlEl.setAttribute('data-theme', saved);
+      updateIcon(saved);
+    })();
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const cur = htmlEl.getAttribute('data-theme');
+      const next = cur === 'dark' ? 'light' : 'dark';
+      htmlEl.setAttribute('data-theme', next);
+      localStorage.setItem('theme', next);
+      updateIcon(next);
+    }
+    function updateIcon(theme) {
+      const icon = document.getElementById('theme-icon');
+      if (theme === 'light') { icon.classList.replace('fa-moon','fa-sun'); }
+      else { icon.classList.replace('fa-sun','fa-moon'); }
+    }
+
+    /* Particle Canvas */
+    const canvas = document.getElementById('bg-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    const isMobile = window.innerWidth < 768;
+    const count = isMobile ? 30 : 80;
+
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+
+    class Particle {
+      constructor() { this.init(); }
+      init() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.vx = (Math.random() - 0.5) * 0.5;
+        this.vy = (Math.random() - 0.5) * 0.5;
+        this.r = Math.random() * 2 + 1;
+      }
+      update() {
+        this.x += this.vx; this.y += this.vy;
+        if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+        if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+      }
+      draw() {
+        const c = getComputedStyle(document.documentElement).getPropertyValue('--particle-color').trim();
+        ctx.fillStyle = `rgba(${c},0.6)`;
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    function initParticles() { particles = []; for (let i = 0; i < count; i++) particles.push(new Particle()); }
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const c = getComputedStyle(document.documentElement).getPropertyValue('--particle-color').trim();
+      const lo = getComputedStyle(document.documentElement).getPropertyValue('--line-opacity').trim();
+      for (let i = 0; i < particles.length; i++) {
+        particles[i].update(); particles[i].draw();
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          if (dist < 150) {
+            ctx.strokeStyle = `rgba(${c},${parseFloat(lo)*(1-dist/150)})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y); ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+    initParticles(); animate();
+    window.addEventListener('mousemove', e => { if (particles.length) { particles[0].x = e.clientX; particles[0].y = e.clientY; } });
+
+    /* Smooth scroll */
+    document.querySelectorAll('a[href^="#"]').forEach(a => {
+      a.addEventListener('click', e => {
+        const el = document.querySelector(a.getAttribute('href'));
+        if (el) { e.preventDefault(); el.scrollIntoView({ behavior:'smooth' }); }
+      });
+    });
+  </script>
+</body>
+</html>
